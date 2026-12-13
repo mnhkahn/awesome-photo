@@ -18,6 +18,9 @@
     <string name="score_rounding">明细显示值经过四舍五入；总分使用未舍入值向下取整。</string>
     <string name="scan_results">已完成 %1$d 张壁纸评分；当前显示 %2$d 张</string>
     <string name="export_results">导出当前筛选结果 (%1$d)</string>
+    <string name="export_to_album">导出到相册 %1$s (%2$d)</string>
+    <string name="export_to_albums">按横竖屏导出到相册 (%1$d)</string>
+    <string name="exporting_to_albums">正在导出到相册…</string>
     <string name="scan_summary">本次已完成：日期范围内 %1$d 张，尺寸合格 %2$d 张，成功评分 %3$d 张。</string>
     <string name="date_range">日期 %1$s–%2$s</string>
     <string name="discovering_photos">正在发现图片 %1$d 张</string>
@@ -116,6 +119,11 @@
     <string name="export_empty">当前筛选条件下没有图片可导出</string>
     <string name="export_directory_failed">无法访问导出目录</string>
     <string name="export_success">已导出 %1$d 张原图</string>
+    <string name="export_album_success">已导出 %1$d 张原图到相册 %2$s</string>
+    <string name="export_album_partial">已导出 %1$d 张到相册 %2$s，跳过 %3$d 张已存在</string>
+    <string name="export_albums_both">已导出到相册：横屏 %1$d 张（%2$s）、竖屏 %3$d 张（%4$s）</string>
+    <string name="export_albums_both_partial">已导出到相册：横屏 %1$d 张（%2$s）、竖屏 %3$d 张（%4$s），跳过 %5$d 张已存在</string>
+    <string name="export_albums_all_skipped">这 %1$d 张照片已在对应的导出相册中</string>
     <string name="export_failed">导出失败：%1$s</string>
     <string name="privacy_policy">隐私政策</string>
     <string name="wallpaper_no_photos">请至少选择一张照片</string>

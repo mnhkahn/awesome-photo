@@ -18,6 +18,9 @@
     <string name="score_rounding">Component scores are rounded for display. The total is rounded down after adding the unrounded scores.</string>
     <string name="scan_results">%1$d photos rated · %2$d shown</string>
     <string name="export_results">Export results (%1$d)</string>
+    <string name="export_to_album">Export to %1$s album (%2$d)</string>
+    <string name="export_to_albums">Export to Landscape &amp; Portrait albums (%1$d)</string>
+    <string name="exporting_to_albums">Exporting to gallery albums…</string>
     <string name="scan_summary">Analysis complete. %1$d in range, %2$d met size requirements, %3$d rated.</string>
     <string name="date_range">Dates %1$s–%2$s</string>
     <string name="discovering_photos">Finding photos · %1$d</string>
@@ -116,6 +119,11 @@
     <string name="export_empty">No matching photos to export.</string>
     <string name="export_directory_failed">Cannot access the export folder.</string>
     <string name="export_success">Originals exported: %1$d</string>
+    <string name="export_album_success">Exported %1$d originals to the %2$s album.</string>
+    <string name="export_album_partial">Exported %1$d originals to %2$s (%3$d already in the album).</string>
+    <string name="export_albums_both">Exported %1$d landscape to %2$s and %3$d portrait to %4$s.</string>
+    <string name="export_albums_both_partial">Exported %1$d landscape to %2$s and %3$d portrait to %4$s (%5$d already there).</string>
+    <string name="export_albums_all_skipped">All %1$d photos are already in the exported albums.</string>
     <string name="export_failed">Export failed: %1$s</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="wallpaper_no_photos">Select at least one photo.</string>

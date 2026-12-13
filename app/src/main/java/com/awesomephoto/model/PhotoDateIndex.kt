@@ -16,10 +16,13 @@ object PhotoDateIndex {
     suspend fun countByDay(context: Context, startMs: Long, endMs: Long): List<DayCount> = withContext(Dispatchers.Default) {
         val counts = mutableMapOf<Long, Int>()
         val projection = arrayOf(MediaStore.Images.Media.DATE_MODIFIED)
-        val selection = "${MediaStore.Images.Media.DATE_MODIFIED} BETWEEN ? AND ?"
+        val (selection, selectionArgs) = GalleryExportAlbum.combineWithExcludeExported(
+            "${MediaStore.Images.Media.DATE_MODIFIED} BETWEEN ? AND ?",
+            arrayOf((startMs / 1000).toString(), (endMs / 1000).toString()),
+        )
         context.contentResolver.query(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection, selection,
-            arrayOf((startMs / 1000).toString(), (endMs / 1000).toString()), null
+            selectionArgs, null
         )?.use { cursor ->
             val modified = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DATE_MODIFIED)
             while (cursor.moveToNext()) {

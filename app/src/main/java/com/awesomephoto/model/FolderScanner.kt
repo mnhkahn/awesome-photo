@@ -90,11 +90,14 @@ class FolderScanner(private val context: Context) {
         val start = (settings.dateStartMs ?: Long.MIN_VALUE) / 1000
         val end = (settings.dateEndMs ?: Long.MAX_VALUE) / 1000
         val projection = arrayOf(MediaStore.Images.Media._ID, MediaStore.Images.Media.DISPLAY_NAME, MediaStore.Images.Media.SIZE, MediaStore.Images.Media.DATE_MODIFIED)
+        val (selection, selectionArgs) = GalleryExportAlbum.combineWithExcludeExported(
+            "${MediaStore.Images.Media.DATE_MODIFIED} BETWEEN ? AND ?",
+            arrayOf(start.toString(), end.toString()),
+        )
         val result = mutableListOf<MediaPhoto>()
         context.contentResolver.query(
             MediaStore.Images.Media.EXTERNAL_CONTENT_URI, projection,
-            "${MediaStore.Images.Media.DATE_MODIFIED} BETWEEN ? AND ?",
-            arrayOf(start.toString(), end.toString()), "${MediaStore.Images.Media.DATE_MODIFIED} DESC"
+            selection, selectionArgs, "${MediaStore.Images.Media.DATE_MODIFIED} DESC"
         )?.use { cursor ->
             val id = cursor.getColumnIndexOrThrow(MediaStore.Images.Media._ID)
             val name = cursor.getColumnIndexOrThrow(MediaStore.Images.Media.DISPLAY_NAME)

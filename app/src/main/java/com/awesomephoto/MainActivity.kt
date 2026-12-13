@@ -87,6 +87,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import coil.compose.AsyncImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.awesomephoto.model.GalleryExportAlbum
 import com.awesomephoto.model.PhotoCandidate
 import com.awesomephoto.model.PhotoKind
 import com.awesomephoto.model.Orientation
@@ -224,7 +225,8 @@ private fun BatchScanScreen(viewModel: ScanViewModel) {
             item(span = { GridItemSpan(maxLineSpan) }) {
                 val resources = LocalContext.current.resources
                 val args = message.arguments.map { if (it is Throwable) it.messageFor(resources) else it }.toTypedArray()
-                Text(stringResource(message.resId, *args), color = MaterialTheme.colorScheme.error)
+                val textColor = if (message.isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+                Text(stringResource(message.resId, *args), color = textColor)
             }
         }
         if (state.isScanning) item(span = { GridItemSpan(maxLineSpan) }) { Progress(state.progress) }
@@ -242,8 +244,26 @@ private fun BatchScanScreen(viewModel: ScanViewModel) {
                 FilterGroup(Orientation.entries, orientation, Orientation.ALL, { it.labelRes }, { orientationCounts.getValue(it) }) { orientation = it }
             }
             item(span = { GridItemSpan(maxLineSpan) }) {
+                val hasLandscape = visible.any { it.orientation == Orientation.LANDSCAPE }
+                val hasPortrait = visible.any { it.orientation == Orientation.PORTRAIT }
+                val exportLabel = when {
+                    state.isExporting -> stringResource(R.string.exporting_to_albums)
+                    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q -> stringResource(R.string.export_results, visible.size)
+                    hasLandscape && hasPortrait -> stringResource(R.string.export_to_albums, visible.size)
+                    hasPortrait -> stringResource(R.string.export_to_album, GalleryExportAlbum.PORTRAIT.name, visible.size)
+                    else -> stringResource(R.string.export_to_album, GalleryExportAlbum.LANDSCAPE.name, visible.size)
+                }
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(onClick = { exportPicker.launch(null) }, enabled = visible.isNotEmpty()) { Text(stringResource(R.string.export_results, visible.size)) }
+                    Button(
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                viewModel.exportToGallery(visible)
+                            } else {
+                                exportPicker.launch(null)
+                            }
+                        },
+                        enabled = visible.isNotEmpty() && !state.isExporting,
+                    ) { Text(exportLabel) }
                     WallpaperApplyButton(visible)
                 }
             }

@@ -2,12 +2,15 @@ package com.awesomephoto
 
 import android.app.Application
 import android.net.Uri
+import android.os.Build
+import androidx.annotation.RequiresApi
 import androidx.annotation.StringRes
 import androidx.documentfile.provider.DocumentFile
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.awesomephoto.model.ModelRepository
 import com.awesomephoto.model.DownloadableModel
+import com.awesomephoto.model.GalleryExportAlbum
 import kotlinx.coroutines.CancellationException
 import com.awesomephoto.model.FolderScanner
 import com.awesomephoto.model.PhotoCandidate
@@ -36,12 +39,13 @@ data class ScanUiState(
     val lastScan: ScanSummary? = null,
     val dailyPhotoCounts: List<PhotoDateIndex.DayCount> = emptyList(),
     val isDateIndexing: Boolean = false,
+    val isExporting: Boolean = false,
     val error: ScanMessage? = null
 )
 
 data class ModelProgress(val model: DownloadableModel, val percent: Long)
 
-class ScanMessage(@StringRes val resId: Int, vararg val arguments: Any)
+class ScanMessage(@StringRes val resId: Int, vararg val arguments: Any, val isError: Boolean = true)
 
 data class ScanSummary(
     val dateMatchedCount: Int,
@@ -166,24 +170,90 @@ class ScanViewModel(app: Application) : AndroidViewModel(app) {
     }
 
 
-    fun export(destinationTree: Uri, candidates: List<PhotoCandidate>) {
+    @RequiresApi(Build.VERSION_CODES.Q)
+    fun exportToGallery(candidates: List<PhotoCandidate>) {
+        if (_state.value.isExporting) return
         if (candidates.isEmpty()) { _state.value = _state.value.copy(error = ScanMessage(R.string.export_empty)); return }
+        _state.value = _state.value.copy(isExporting = true, error = null)
+        viewModelScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    GalleryExportAlbum.exportToGallery(getApplication(), candidates)
+                }
+                val message = when {
+                    result.landscapeExported > 0 && result.portraitExported > 0 && result.skipped > 0 -> ScanMessage(
+                        R.string.export_albums_both_partial,
+                        result.landscapeExported,
+                        GalleryExportAlbum.LANDSCAPE.name,
+                        result.portraitExported,
+                        GalleryExportAlbum.PORTRAIT.name,
+                        result.skipped,
+                        isError = false,
+                    )
+                    result.landscapeExported > 0 && result.portraitExported > 0 -> ScanMessage(
+                        R.string.export_albums_both,
+                        result.landscapeExported,
+                        GalleryExportAlbum.LANDSCAPE.name,
+                        result.portraitExported,
+                        GalleryExportAlbum.PORTRAIT.name,
+                        isError = false,
+                    )
+                    result.totalExported > 0 && result.skipped > 0 -> {
+                        val album = if (result.landscapeExported > 0) GalleryExportAlbum.LANDSCAPE.name else GalleryExportAlbum.PORTRAIT.name
+                        ScanMessage(R.string.export_album_partial, result.totalExported, album, result.skipped, isError = false)
+                    }
+                    result.totalExported > 0 -> {
+                        val album = if (result.landscapeExported > 0) GalleryExportAlbum.LANDSCAPE.name else GalleryExportAlbum.PORTRAIT.name
+                        ScanMessage(R.string.export_album_success, result.totalExported, album, isError = false)
+                    }
+                    result.skipped > 0 -> ScanMessage(
+                        R.string.export_albums_all_skipped,
+                        result.skipped,
+                        isError = false,
+                    )
+                    else -> ScanMessage(R.string.export_empty)
+                }
+                _state.value = _state.value.copy(isExporting = false, error = message)
+            } catch (error: CancellationException) {
+                _state.value = _state.value.copy(isExporting = false)
+                throw error
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(isExporting = false, error = ScanMessage(R.string.export_failed, error))
+            }
+        }
+    }
+
+    fun export(destinationTree: Uri, candidates: List<PhotoCandidate>) {
+        if (_state.value.isExporting) return
+        if (candidates.isEmpty()) { _state.value = _state.value.copy(error = ScanMessage(R.string.export_empty)); return }
+        _state.value = _state.value.copy(isExporting = true, error = null)
         viewModelScope.launch {
             try {
                 val count = withContext(Dispatchers.IO) {
-                    val directory = DocumentFile.fromTreeUri(getApplication(), destinationTree) ?: throw LocalizedFailure(R.string.export_directory_failed)
+                    val root = DocumentFile.fromTreeUri(getApplication(), destinationTree) ?: throw LocalizedFailure(R.string.export_directory_failed)
+                    val subdirectories = mutableMapOf<GalleryExportAlbum.AlbumTarget, DocumentFile>()
                     candidates.count { candidate ->
+                        val target = GalleryExportAlbum.targetFor(candidate.orientation)
+                        val directory = subdirectories.getOrPut(target) {
+                            root.findFile(target.name)?.takeIf { it.isDirectory }
+                                ?: root.createDirectory(target.name)
+                                ?: throw LocalizedFailure(R.string.export_directory_failed)
+                        }
                         val output = uniqueFile(directory, candidate.displayName) ?: return@count false
                         val resolver = getApplication<Application>().contentResolver
                         val input = resolver.openInputStream(candidate.uri) ?: return@count false
-                        val target = resolver.openOutputStream(output.uri) ?: return@count false
-                        input.use { source -> target.use { destination -> source.copyTo(destination) } }
+                        val dest = resolver.openOutputStream(output.uri) ?: return@count false
+                        input.use { source -> dest.use { destination -> source.copyTo(destination) } }
                         true
                     }
                 }
-                _state.value = _state.value.copy(error = ScanMessage(R.string.export_success, count))
-            } catch (error: CancellationException) { throw error
-            } catch (error: Exception) { _state.value = _state.value.copy(error = ScanMessage(R.string.export_failed, error)) }
+                _state.value = _state.value.copy(isExporting = false, error = ScanMessage(R.string.export_success, count, isError = false))
+            } catch (error: CancellationException) {
+                _state.value = _state.value.copy(isExporting = false)
+                throw error
+            } catch (error: Exception) {
+                _state.value = _state.value.copy(isExporting = false, error = ScanMessage(R.string.export_failed, error))
+            }
         }
     }
 
